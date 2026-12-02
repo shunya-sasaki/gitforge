@@ -49,6 +49,26 @@ class TextSanitizer:
         return out
 
     @classmethod
+    def split_labels(cls, labels: list[str] | None) -> list[str]:
+        """Flatten repeated and comma-separated label values.
+
+        Args:
+            labels (list[str] | None): Label option values, each of which
+                may hold several comma-separated names.
+
+        Returns:
+            list[str]: The individual label names, stripped of
+            surrounding whitespace, with empty names removed.
+
+        """
+        return [
+            name.strip()
+            for value in labels or []
+            for name in value.split(",")
+            if name.strip()
+        ]
+
+    @classmethod
     def decode_safe(cls, data: bytes, encoding: str = "utf-8") -> str:
         """Decode bytes into text without raising on invalid bytes.
 
