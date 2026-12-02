@@ -24,5 +24,5 @@ class Label:
             case "GitHub":
                 cmds = ["gh", "label", "list"]
             case "Gitea":
-                cmds = ["tea", "label", "list"]
+                cmds = ["gt", "label", "list"]
         self._run(cmds)

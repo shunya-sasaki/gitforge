@@ -37,7 +37,7 @@ class PullRequest:
             case "GitHub":
                 cmds = ["gh", "pr", "list"]
             case "Gitea":
-                cmds = ["tea", "pr", "list"]
+                cmds = ["gt", "pr", "list"]
         self._run(cmds)
 
     def create(
@@ -82,18 +82,18 @@ class PullRequest:
 
             case "Gitea":
                 cmds = [
-                    "tea",
+                    "gt",
                     "pr",
                     "create",
                     "--title",
                     title,
-                    "--description",
+                    "--body",
                     body,
                 ]
                 if base is not None:
                     cmds.extend(["--base", base])
-                if label:
-                    cmds.extend(["--labels", ",".join(label)])
+                for name in TextSanitizer.split_labels(label):
+                    cmds.extend(["--label", name])
         self._run(cmds)
 
     def view(
@@ -106,7 +106,7 @@ class PullRequest:
                 cmds = ["gh", "pr", "view", f"{number}"]
 
             case "Gitea":
-                cmds = ["tea", "pr", f"{number}"]
+                cmds = ["gt", "pr", "view", f"{number}"]
         self._run(cmds)
 
     def merge(
@@ -119,7 +119,7 @@ class PullRequest:
                 cmds = ["gh", "pr", "merge", f"{number}"]
 
             case "Gitea":
-                cmds = ["tea", "pr", "merge", f"{number}"]
+                cmds = ["gt", "pr", "merge", f"{number}"]
         self._run(cmds)
 
     def template(
@@ -171,5 +171,5 @@ class PullRequest:
             case "GitHub":
                 cmds = ["gh", "pr", "review", f"{number}"]
             case "Gitea":
-                cmds = ["tea", "pr", "review", f"{number}"]
+                cmds = ["gt", "pr", "review", f"{number}"]
         subprocess.run(cmds)

@@ -31,7 +31,7 @@ class GitForge:
         self.remote_name = remote_name
         self.is_git_available = self._is_installed("git")
         self.is_gh_available = False
-        self.is_tea_available = False
+        self.is_gt_available = False
         self.backend: str | None = None
         self.app = typer.Typer(no_args_is_help=True)
         self._browse = Browse(None)
@@ -81,7 +81,7 @@ class GitForge:
             )
             raise typer.Exit()
         self.is_gh_available = self._is_installed("gh")
-        self.is_tea_available = self._is_installed("tea")
+        self.is_gt_available = self._is_installed("gt")
         self.backend = self._detect_backend(self.remote_name)
         for command in self._backend_commands:
             command.backend = self.backend
@@ -94,7 +94,7 @@ class GitForge:
         else:
             return False
 
-    def _is_installed(self, cmd: Literal["git", "gh", "tea"]) -> bool:
+    def _is_installed(self, cmd: Literal["git", "gh", "gt"]) -> bool:
         ret = shutil.which(cmd=cmd)
         if ret is not None:
             return True
@@ -131,34 +131,36 @@ class GitForge:
                 return True
         return False
 
-    def _is_backend_gitea(self, remote_url: str, max_page: int = 255) -> bool:
+    def _is_backend_gitea(
+        self, remote_url: str, max_page: int = 255, limit: int = 50
+    ) -> bool:
         for i_page in range(max_page):
             proc = subprocess.run(
                 [
-                    "tea",
+                    "gt",
                     "repo",
                     "list",
-                    "-f",
-                    "ssh,url",
-                    "-o",
-                    "json",
+                    "--json",
+                    "ssh_url,clone_url,url",
+                    "--limit",
+                    f"{limit}",
                     "--page",
                     f"{i_page + 1}",
                 ],
                 capture_output=True,
             )
+            if proc.returncode != 0:
+                return False
             output = proc.stdout.decode("utf-8")
             output_json = json.loads(output)
             if len(output_json) == 0:
                 break
-            tea_urls = [
-                ForgeUrl(sshUrl=item["ssh"], url=item["url"])
-                for item in output_json
-            ]
-            for forge_url in tea_urls:
-                if remote_url == forge_url.sshUrl:
-                    return True
-                elif remote_url == forge_url.url:
+            for item in output_json:
+                if remote_url in (
+                    item["ssh_url"],
+                    item["clone_url"],
+                    item["url"],
+                ):
                     return True
         return False
 
@@ -177,7 +179,7 @@ class GitForge:
         if self.is_gh_available:
             if self._is_backend_github(remote_url, limit=limit):
                 return "GitHub"
-        if self.is_tea_available:
+        if self.is_gt_available:
             if self._is_backend_gitea(remote_url, max_page=max_page):
                 return "Gitea"
         return None

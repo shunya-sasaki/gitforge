@@ -20,5 +20,5 @@ class Browse:
             case "GitHub":
                 cmds = ["gh", "browse"]
             case "Gitea":
-                cmds = ["tea", "open"]
+                cmds = ["gt", "browse"]
         self._run(cmds)

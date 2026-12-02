@@ -38,7 +38,7 @@ class Issue:
             case "GitHub":
                 cmds = ["gh", "issue", "list"]
             case "Gitea":
-                cmds = ["tea", "issue", "list"]
+                cmds = ["gt", "issue", "list"]
         self._run(cmds)
 
     def create(
@@ -78,16 +78,16 @@ class Issue:
 
             case "Gitea":
                 cmds = [
-                    "tea",
+                    "gt",
                     "issue",
                     "create",
                     "--title",
                     title,
-                    "--description",
+                    "--body",
                     body,
                 ]
-                if label:
-                    cmds.extend(["--labels", ",".join(label)])
+                for name in TextSanitizer.split_labels(label):
+                    cmds.extend(["--label", name])
         self._run(cmds)
 
     def view(
@@ -108,7 +108,7 @@ class Issue:
                 proc = subprocess.run(cmds, capture_output=True)
                 text += "\n" + TextSanitizer.decode_safe(proc.stdout)
             case "Gitea":
-                cmds = ["tea", "issue", f"{number}"]
+                cmds = ["gt", "issue", "view", f"{number}"]
                 if comments:
                     cmds.append("--comments")
                 proc = subprocess.run(cmds, capture_output=True)
@@ -160,11 +160,11 @@ class Issue:
                 cmds = ["gh", "issue", "comment", f"{number}", "--body", body]
             case "Gitea":
                 cmds = [
-                    "tea",
-                    "comments",
-                    "add",
+                    "gt",
+                    "issue",
+                    "comment",
                     f"{number}",
-                    "--description",
+                    "--body",
                     body,
                 ]
         self._run(cmds)
