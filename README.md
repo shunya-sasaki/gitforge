@@ -8,11 +8,11 @@ A unified CLI wrapper for git forges such as GitHub and Gitea.
 
 ## 📦 Requirements
 
-This program is a wapper of `gh` and `tea` that are CLI tools for Git forges.
+This program is a wapper of `gh` and `gt` (gitea-cli) that are CLI tools for Git forges.
 
 - git
 - gh (If you use GitHub)
-- tea (If you use Gitea)
+- [gt](https://gitea.com/gitea/cli) (If you use Gitea; run `gt auth login` once)
 
 ## ⚙️ Setup
 
@@ -56,7 +56,7 @@ register the completion.
 
 `gitforge` auto-detects whether the current repository is hosted on
 GitHub or Gitea (from its `origin` remote) and forwards each command to
-the matching CLI (`gh` or `tea`). The same commands work on both forges.
+the matching CLI (`gh` or `gt`). The same commands work on both forges.
 
 Run without arguments to see all available commands:
 
@@ -125,7 +125,7 @@ gf worktree --help                      # manage git worktrees
 The upstream CLI tools that `gitforge` wraps:
 
 - [cli/cli](https://github.com/cli/cli) — `gh`, the official GitHub CLI
-- [gitea/tea](https://gitea.com/gitea/tea) — `tea`, the official Gitea CLI
+- [gitea/cli](https://gitea.com/gitea/cli) — `gt`, the official Gitea CLI (successor of `tea`)
 
 ## 📄 License
 
