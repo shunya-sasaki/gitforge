@@ -1,5 +1,6 @@
 """Tests for the label subcommand."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -25,14 +26,28 @@ LABELS_YAML = """\
 class _RecordingLabel(Label):
     """Label wrapper that records commands instead of running them."""
 
-    def __init__(self, backend: str | None, fail: set[str] | None = None):
+    def __init__(
+        self,
+        backend: str | None,
+        fail: set[str] | None = None,
+        existing: list[str] | None = None,
+    ):
         super().__init__(backend)
         self.calls: list[list[str]] = []
+        self.list_calls: list[list[str]] = []
         self._fail_names = fail or set()
+        self._existing = existing or []
 
     def _run(self, cmds: list[str]) -> int:
         self.calls.append(cmds)
         return 1 if any(n in cmds for n in self._fail_names) else 0
+
+    def _capture(self, cmds: list[str]) -> tuple[int, str]:
+        self.list_calls.append(cmds)
+        limit = int(cmds[cmds.index("--limit") + 1])
+        page = int(cmds[cmds.index("--page") + 1]) if "--page" in cmds else 1
+        names = self._existing[(page - 1) * limit : page * limit]
+        return 0, json.dumps([{"name": n} for n in names])
 
 
 @pytest.fixture
@@ -132,6 +147,8 @@ def test_create_from_file_continues_on_failure(labels_file: Path) -> None:
         ["create", "bug", "--file", "labels.yaml"],
         ["create", "--file", "labels.yaml", "--color", "ffffff"],
         ["create", "bug", "--color", "nope"],
+        ["create", "bug", "--sync"],
+        ["create", "--file", "labels.yaml", "--yes"],
     ],
 )
 def test_create_invalid_args(
@@ -145,14 +162,23 @@ def test_create_invalid_args(
 
 
 @pytest.mark.parametrize(
-    ("args", "expected"),
+    ("backend", "args", "expected"),
     [
-        (["delete", "bug"], ["gt", "label", "delete", "bug"]),
-        (["delete", "bug", "-y"], ["gt", "label", "delete", "bug", "--yes"]),
+        (
+            "Gitea",
+            ["delete", "7"],
+            ["gt", "label", "delete", "7", "--by-name"],
+        ),
+        (
+            "Gitea",
+            ["delete", "bug", "-y"],
+            ["gt", "label", "delete", "bug", "--by-name", "--yes"],
+        ),
+        ("GitHub", ["delete", "bug"], ["gh", "label", "delete", "bug"]),
     ],
 )
-def test_delete(args: list[str], expected: list[str]) -> None:
-    label = _RecordingLabel("Gitea")
+def test_delete(backend: str, args: list[str], expected: list[str]) -> None:
+    label = _RecordingLabel(backend)
     result = runner.invoke(label.app, args)
     assert result.exit_code == 0, result.output
     assert label.calls == [expected]
@@ -163,3 +189,81 @@ def test_unknown_backend() -> None:
     result = runner.invoke(label.app, ["list"])
     assert result.exit_code == 1
     assert label.calls == []
+
+
+def test_sync_updates_and_deletes_extra_labels(labels_file: Path) -> None:
+    label = _RecordingLabel(
+        "GitHub", existing=["bug", "Type/Feat", "plain", "wontfix"]
+    )
+    result = runner.invoke(
+        label.app,
+        ["create", "--file", str(labels_file), "--sync"],
+        input="y\n",
+    )
+    assert result.exit_code == 0, result.output
+    assert label.list_calls == [
+        ["gh", "label", "list", "--json", "name", "--limit", "10000"]
+    ]
+    creates = [c for c in label.calls if c[2] == "create"]
+    assert [c[3] for c in creates] == ["type/feat", "status/wontfix", "plain"]
+    assert all("--force" in c for c in creates)
+    # Labels in the file are never deleted, even with different case.
+    assert [c for c in label.calls if c[2] == "delete"] == [
+        ["gh", "label", "delete", "bug", "--yes"],
+        ["gh", "label", "delete", "wontfix", "--yes"],
+    ]
+    # Creation happens before deletion.
+    assert label.calls[-1][2] == "delete"
+
+
+def test_sync_aborts_without_confirmation(labels_file: Path) -> None:
+    label = _RecordingLabel("GitHub", existing=["bug"])
+    result = runner.invoke(
+        label.app,
+        ["create", "--file", str(labels_file), "--sync"],
+        input="n\n",
+    )
+    assert result.exit_code == 1
+    assert label.calls == []
+
+
+def test_sync_yes_skips_prompt(labels_file: Path) -> None:
+    label = _RecordingLabel("Gitea", existing=["bug"])
+    result = runner.invoke(
+        label.app, ["create", "--file", str(labels_file), "--sync", "--yes"]
+    )
+    assert result.exit_code == 0, result.output
+    assert label.calls[-1] == [
+        "gt",
+        "label",
+        "delete",
+        "bug",
+        "--by-name",
+        "--yes",
+    ]
+
+
+def test_sync_skips_deletion_when_create_fails(labels_file: Path) -> None:
+    label = _RecordingLabel("GitHub", fail={"plain"}, existing=["bug"])
+    result = runner.invoke(
+        label.app, ["create", "--file", str(labels_file), "--sync", "-y"]
+    )
+    assert result.exit_code == 1
+    assert all(c[2] == "create" for c in label.calls)
+    assert "Skipped deleting" in result.output
+
+
+def test_sync_nothing_to_delete_does_not_prompt(labels_file: Path) -> None:
+    label = _RecordingLabel("GitHub", existing=["plain"])
+    result = runner.invoke(
+        label.app, ["create", "--file", str(labels_file), "--sync"]
+    )
+    assert result.exit_code == 0, result.output
+    assert all(c[2] == "create" for c in label.calls)
+
+
+def test_existing_labels_gitea_paginates() -> None:
+    names = [f"l{i}" for i in range(1500)]
+    label = _RecordingLabel("Gitea", existing=names)
+    assert label._existing_labels("gt") == names
+    assert [c[-1] for c in label.list_calls] == ["1", "2"]

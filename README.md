@@ -120,6 +120,7 @@ gf label list                           # list labels
 gf label create bug -c d73a4a -d "Something is broken"  # create a label
 gf label create --file labels.yaml      # create labels from a YAML file
 gf label create --file labels.yaml -f   # ...updating labels that exist
+gf label create --file labels.yaml --sync  # make labels match the file
 gf label delete bug                     # delete a label (prompts)
 gf label delete bug --yes               # delete without prompting
 gf worktree --help                      # manage git worktrees
@@ -140,6 +141,13 @@ optional:
 
 Every label in the file is attempted even if one fails; the command exits
 with a non-zero code if any label could not be created.
+
+`--sync` makes the repository's labels match the file exactly. Labels
+in the file are created or updated in place (so issues and pull requests
+keep them), and every other label is deleted. The labels to delete are
+listed and confirmed first; pass `--yes` (`-y`) to skip the prompt.
+Nothing is deleted if any label in the file fails to be created or
+updated.
 
 ## 📚 Reference
 
