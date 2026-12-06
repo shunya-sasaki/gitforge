@@ -117,8 +117,29 @@ gf issue template --label bug           # print an issue template
 
 ```sh
 gf label list                           # list labels
+gf label create bug -c d73a4a -d "Something is broken"  # create a label
+gf label create --file labels.yaml      # create labels from a YAML file
+gf label create --file labels.yaml -f   # ...updating labels that exist
+gf label delete bug                     # delete a label (prompts)
+gf label delete bug --yes               # delete without prompting
 gf worktree --help                      # manage git worktrees
 ```
+
+The file for `gf label create --file` is a YAML list of labels. `name` is
+required; `color` (six hex digits, `#` optional) and `description` are
+optional:
+
+```yaml
+- name: "type/feat"
+  color: "0e8a16"
+  description: "A new feature"
+- name: "type/fix"
+  color: "d73a4a"
+  description: "A bug fix"
+```
+
+Every label in the file is attempted even if one fails; the command exits
+with a non-zero code if any label could not be created.
 
 ## 📚 Reference
 

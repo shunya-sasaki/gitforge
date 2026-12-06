@@ -4,7 +4,9 @@ description = "A unified CLI wrapper for git forges such as GitHub and Gitea."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "pydantic>=2.14.4",
     "pyperclip>=1.11.0",
+    "pyyaml>=6.0.4",
     "rich>=15.0.0",
     "typer>=0.26.7",
 ]
@@ -58,6 +60,9 @@ force-single-line = true
 combine-as-imports = true
 from-first = false
 
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
@@ -71,3 +76,11 @@ preview = false
 minversion = "6.0"
 addopts = "-v"
 testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+    "ty>=1.2.0",
+    "types-pyyaml>=6.0.12.20261206",
+]
