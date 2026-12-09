@@ -50,9 +50,56 @@ class Label:
                 )
                 raise typer.Exit(code=1)
 
-    def list(self):
-        """List labels in a repository."""
-        self._run([self._cli(), "label", "list"])
+    def list(
+        self,
+        org: Annotated[
+            bool,
+            typer.Option(
+                "--org/--no-org",
+                help=(
+                    "Also list the labels of the organization that owns"
+                    " the repository (Gitea only)."
+                ),
+            ),
+        ] = True,
+    ) -> None:
+        """List labels in a repository and its organization."""
+        cli = self._cli()
+        if cli != "gt" or not org:
+            code = self._run([cli, "label", "list"])
+            raise typer.Exit(code=code)
+        self.console.print("Repository labels", style="bold")
+        code = self._run([cli, "label", "list"])
+        owner = self._repo_owner(cli)
+        if owner is None:
+            self.console.print(
+                "Could not detect the owner of this repository; "
+                + "skipping organization labels.",
+                style="yellow",
+            )
+            raise typer.Exit(code=code)
+        self.console.print(f"\nOrganization labels ({owner})", style="bold")
+        if self._run([cli, "label", "list", "--org", owner]) != 0:
+            self.console.print(
+                f"Could not list the labels of {owner}; "
+                + "it may be a user rather than an organization.",
+                style="yellow",
+            )
+        raise typer.Exit(code=code)
+
+    def _repo_owner(self, cli: str) -> str | None:
+        """Return the owner of the current repository, if it is known."""
+        code, output = self._capture(
+            [cli, "repo", "view", "--json", "full_name"]
+        )
+        if code != 0:
+            return None
+        try:
+            full_name = json.loads(output)["full_name"]
+        except (json.JSONDecodeError, TypeError, KeyError):
+            return None
+        owner, sep, _ = str(full_name).partition("/")
+        return owner if sep and owner else None
 
     def create(
         self,

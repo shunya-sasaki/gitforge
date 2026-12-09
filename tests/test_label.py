@@ -31,8 +31,10 @@ class _RecordingLabel(Label):
         backend: str | None,
         fail: set[str] | None = None,
         existing: list[str] | None = None,
+        owner: str | None = "acme",
     ):
         super().__init__(backend)
+        self._owner = owner
         self.calls: list[list[str]] = []
         self.list_calls: list[list[str]] = []
         self._fail_names = fail or set()
@@ -44,6 +46,10 @@ class _RecordingLabel(Label):
 
     def _capture(self, cmds: list[str]) -> tuple[int, str]:
         self.list_calls.append(cmds)
+        if cmds[1:3] == ["repo", "view"]:
+            if self._owner is None:
+                return 1, ""
+            return 0, json.dumps({"full_name": f"{self._owner}/repo"})
         limit = int(cmds[cmds.index("--limit") + 1])
         page = int(cmds[cmds.index("--page") + 1]) if "--page" in cmds else 1
         names = self._existing[(page - 1) * limit : page * limit]
@@ -267,3 +273,42 @@ def test_existing_labels_gitea_paginates() -> None:
     label = _RecordingLabel("Gitea", existing=names)
     assert label._existing_labels("gt") == names
     assert [c[-1] for c in label.list_calls] == ["1", "2"]
+
+
+def test_list_gitea_includes_org_labels_by_default() -> None:
+    label = _RecordingLabel("Gitea")
+    result = runner.invoke(label.app, ["list"])
+    assert result.exit_code == 0
+    assert label.calls == [
+        ["gt", "label", "list"],
+        ["gt", "label", "list", "--org", "acme"],
+    ]
+
+
+def test_list_gitea_no_org() -> None:
+    label = _RecordingLabel("Gitea")
+    result = runner.invoke(label.app, ["list", "--no-org"])
+    assert result.exit_code == 0
+    assert label.calls == [["gt", "label", "list"]]
+    assert label.list_calls == []
+
+
+def test_list_gitea_unknown_owner_lists_repo_only() -> None:
+    label = _RecordingLabel("Gitea", owner=None)
+    result = runner.invoke(label.app, ["list"])
+    assert result.exit_code == 0
+    assert label.calls == [["gt", "label", "list"]]
+
+
+def test_list_gitea_org_failure_keeps_repo_exit_code() -> None:
+    label = _RecordingLabel("Gitea", fail={"--org"})
+    result = runner.invoke(label.app, ["list"])
+    assert result.exit_code == 0
+    assert "may be a user" in result.output
+
+
+def test_list_github_ignores_org() -> None:
+    label = _RecordingLabel("GitHub")
+    result = runner.invoke(label.app, ["list"])
+    assert result.exit_code == 0
+    assert label.calls == [["gh", "label", "list"]]

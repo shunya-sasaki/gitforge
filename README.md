@@ -116,7 +116,8 @@ gf issue template --label bug           # print an issue template
 ### Labels & worktrees
 
 ```sh
-gf label list                           # list labels
+gf label list                           # list repo + org labels (Gitea)
+gf label list --no-org                  # list repository labels only
 gf label create bug -c d73a4a -d "Something is broken"  # create a label
 gf label create --file labels.yaml      # create labels from a YAML file
 gf label create --file labels.yaml -f   # ...updating labels that exist
